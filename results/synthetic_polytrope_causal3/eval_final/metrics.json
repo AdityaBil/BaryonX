@@ -1,0 +1,277 @@
+{
+  "n_members": 3,
+  "checkpoints": [
+    "results\\synthetic_polytrope_causal3\\seed0\\final.pt",
+    "results\\synthetic_polytrope_causal3\\seed1\\final.pt",
+    "results\\synthetic_polytrope_causal3\\seed2\\final.pt"
+  ],
+  "pinn": {
+    "M_max_median": 1.9909162069512143,
+    "M_max_68": [
+      1.9901569507486139,
+      2.0091928920304603
+    ],
+    "R_1.4_median_km": 12.91551818851391,
+    "R_1.4_68_km": [
+      12.903913047973461,
+      12.939181671497682
+    ]
+  },
+  "causality": [
+    {
+      "cs2_min": 0.009805888036610323,
+      "cs2_max": 0.712385281804741,
+      "p_monotone": true,
+      "frac_acausal": 0.0,
+      "frac_unstable": 0.0
+    },
+    {
+      "cs2_min": 0.010005642105783384,
+      "cs2_max": 0.7177802666128967,
+      "p_monotone": true,
+      "frac_acausal": 0.0,
+      "frac_unstable": 0.0
+    },
+    {
+      "cs2_min": 0.009548188581106667,
+      "cs2_max": 0.8589233133588522,
+      "p_monotone": true,
+      "frac_acausal": 0.0,
+      "frac_unstable": 0.0
+    }
+  ],
+  "consistency_gap": {
+    "members": [
+      {
+        "mean_rel_M": 0.051660952664947274,
+        "max_rel_M": 0.10503112510190225,
+        "mean_rel_R": 0.051475374584014265,
+        "max_rel_R": 0.09489848546201354,
+        "mean_rel_l2_P": 0.05727645818698517,
+        "max_rel_l2_P": 0.10949984842100446,
+        "n_valid": 8,
+        "n_total": 8,
+        "score": 0.16041278543594673
+      },
+      {
+        "mean_rel_M": 0.05094495992002397,
+        "max_rel_M": 0.1085105628577021,
+        "mean_rel_R": 0.042070485817114284,
+        "max_rel_R": 0.08551428783358332,
+        "mean_rel_l2_P": 0.04874237108630672,
+        "max_rel_l2_P": 0.0922226999697664,
+        "n_valid": 8,
+        "n_total": 8,
+        "score": 0.14175781682344496
+      },
+      {
+        "mean_rel_M": 0.05167186900682444,
+        "max_rel_M": 0.10389456970246283,
+        "mean_rel_R": 0.05040580227557843,
+        "max_rel_R": 0.08964758374242958,
+        "mean_rel_l2_P": 0.05218001762485469,
+        "max_rel_l2_P": 0.09722609288798793,
+        "n_valid": 8,
+        "n_total": 8,
+        "score": 0.15425768890725755
+      }
+    ],
+    "representative": {
+      "mean_rel_M": 0.051660952664947274,
+      "max_rel_M": 0.10503112510190225,
+      "mean_rel_R": 0.051475374584014265,
+      "max_rel_R": 0.09489848546201354,
+      "mean_rel_l2_P": 0.05727645818698517,
+      "max_rel_l2_P": 0.10949984842100446,
+      "n_valid": 8,
+      "n_total": 8,
+      "score": 0.16041278543594673
+    }
+  },
+  "truth": {
+    "m_max": 2.046060764845377,
+    "r_at_m_max": 10.281711509428401,
+    "eps_c_at_m_max": 15.568909036961081,
+    "r_1.4": 12.435764373013376
+  },
+  "errors": {
+    "full_core": {
+      "rel_l2_P": 0.250527332453236,
+      "rel_l2_cs2": 0.2998685432521002
+    },
+    "data_constrained": {
+      "eps_range_MeV_fm3": [
+        381.5908666882589,
+        913.9204872328359
+      ],
+      "rel_l2_P": 0.050706427015779966,
+      "rel_l2_cs2": 0.12799808243389935
+    },
+    "rel_l2_R_of_M": 0.03731220108734517,
+    "abs_err_M_max": 0.05514455789416273,
+    "abs_err_R_1.4_km": 0.4797538155005352,
+    "coverage95_P_data_range": 0.06382978723404255
+  },
+  "forward_validated": {
+    "median": {
+      "r_of_m_rel_l2": 0.005058509726085634,
+      "m_grid_coverage": 0.9416666666666667,
+      "m_max": {
+        "inferred": 1.9769120909931082,
+        "true": 2.046067841481486
+      },
+      "r_1.4_km": {
+        "inferred": 12.457906802047594,
+        "true": 12.435736724430912
+      },
+      "delta_m_max": 0.06915575048837797,
+      "delta_r_1.4_km": 0.022170077616681994,
+      "p_rel_l2_data_range": 0.05174971908923296,
+      "cs2_rel_l2_data_range": 0.12884855545359378
+    },
+    "member_mean": {
+      "r_of_m_rel_l2": 0.005226470163541461,
+      "m_grid_coverage": 0.9527777777777778,
+      "delta_m_max": 0.05833428967738752,
+      "delta_r_1.4_km": 0.02419542226775088,
+      "p_rel_l2_data_range": 0.043857193059296425,
+      "cs2_rel_l2_data_range": 0.10698812816436576
+    },
+    "members": [
+      {
+        "r_of_m_rel_l2": 0.0053532523452816715,
+        "m_grid_coverage": 0.9416666666666667,
+        "m_max": {
+          "inferred": 1.9777659228252287,
+          "true": 2.046067841481486
+        },
+        "r_1.4_km": {
+          "inferred": 12.45912816237157,
+          "true": 12.435736724430912
+        },
+        "delta_m_max": 0.06830191865625745,
+        "delta_r_1.4_km": 0.023391437940658122,
+        "p_rel_l2_data_range": 0.05204328295593519,
+        "cs2_rel_l2_data_range": 0.12979438044400976
+      },
+      {
+        "r_of_m_rel_l2": 0.005165042690964604,
+        "m_grid_coverage": 0.9416666666666667,
+        "m_max": {
+          "inferred": 1.9758471336135446,
+          "true": 2.046067841481486
+        },
+        "r_1.4_km": {
+          "inferred": 12.458608719036715,
+          "true": 12.435736724430912
+        },
+        "delta_m_max": 0.07022070786794155,
+        "delta_r_1.4_km": 0.02287199460580247,
+        "p_rel_l2_data_range": 0.05361389341421049,
+        "cs2_rel_l2_data_range": 0.12981182814130024
+      },
+      {
+        "r_of_m_rel_l2": 0.005161115454378108,
+        "m_grid_coverage": 0.975,
+        "m_max": {
+          "inferred": 2.0095875989735226,
+          "true": 2.046067841481486
+        },
+        "r_1.4_km": {
+          "inferred": 12.40941389017412,
+          "true": 12.435736724430912
+        },
+        "delta_m_max": 0.036480242507963556,
+        "delta_r_1.4_km": 0.02632283425679205,
+        "p_rel_l2_data_range": 0.025914402807743608,
+        "cs2_rel_l2_data_range": 0.06135817590778726
+      }
+    ],
+    "representative": {
+      "r_of_m_rel_l2": 0.0053532523452816715,
+      "m_grid_coverage": 0.9416666666666667,
+      "m_max": {
+        "inferred": 1.9777659228252287,
+        "true": 2.046067841481486
+      },
+      "r_1.4_km": {
+        "inferred": 12.45912816237157,
+        "true": 12.435736724430912
+      },
+      "delta_m_max": 0.06830191865625745,
+      "delta_r_1.4_km": 0.023391437940658122,
+      "p_rel_l2_data_range": 0.05204328295593519,
+      "cs2_rel_l2_data_range": 0.12979438044400976
+    }
+  },
+  "profiles": [
+    {
+      "vs_inferred_eos_rk45": {
+        "eps_c": 4.0,
+        "rel_l2_m": 0.07079031787835428,
+        "rel_l2_p": 0.06980324199578584,
+        "rel_l2_eps": 0.07345941904093149,
+        "rel_err_R": 0.06578315341320391,
+        "rel_err_M": 0.08758430657896733
+      },
+      "vs_truth_eos_rk45": {
+        "eps_c": 4.0,
+        "rel_l2_m": 0.05957967360563251,
+        "rel_l2_p": 0.04996344404097796,
+        "rel_l2_eps": 0.05370001941268621,
+        "rel_err_R": 0.05996580985597635,
+        "rel_err_M": 0.0597853825118911
+      }
+    },
+    {
+      "vs_inferred_eos_rk45": {
+        "eps_c": 8.0,
+        "rel_l2_m": 0.029502678235947027,
+        "rel_l2_p": 0.028125255167618105,
+        "rel_l2_eps": 0.030843903265219196,
+        "rel_err_R": 0.020595208867514748,
+        "rel_err_M": 0.024175701893098832
+      },
+      "vs_truth_eos_rk45": {
+        "eps_c": 8.0,
+        "rel_l2_m": 0.0261836021202782,
+        "rel_l2_p": 0.06690636920445782,
+        "rel_l2_eps": 0.044622347665368586,
+        "rel_err_R": 0.02738416858236383,
+        "rel_err_M": 0.026226194225602354
+      }
+    },
+    {
+      "vs_inferred_eos_rk45": {
+        "eps_c": 14.0,
+        "rel_l2_m": 0.004301940890501956,
+        "rel_l2_p": 0.016288207465614105,
+        "rel_l2_eps": 0.011407617422855973,
+        "rel_err_R": 0.024810722384809546,
+        "rel_err_M": 0.0015653209971511757
+      },
+      "vs_truth_eos_rk45": {
+        "eps_c": 14.0,
+        "rel_l2_m": 0.027715457288199033,
+        "rel_l2_p": 0.18874518562067683,
+        "rel_l2_eps": 0.04714451467495551,
+        "rel_err_R": 0.004760154272674417,
+        "rel_err_M": 0.030191452658334565
+      }
+    }
+  ],
+  "representative_member": "results\\synthetic_polytrope_causal3\\seed0\\final.pt",
+  "benchmark": {
+    "n_stars": 100,
+    "scipy_s": 4.0357991000055335,
+    "pinn_s": 0.0024593000125605613,
+    "speedup": 1641.0356928366625
+  },
+  "figures": {
+    "eos": "results\\synthetic_polytrope_causal3\\eval_final\\fig1_eos.png",
+    "cs2": "results\\synthetic_polytrope_causal3\\eval_final\\fig2_cs2.png",
+    "mr": "results\\synthetic_polytrope_causal3\\eval_final\\fig3_mass_radius.png",
+    "profiles": "results\\synthetic_polytrope_causal3\\eval_final\\fig4_profiles.png",
+    "training": "results\\synthetic_polytrope_causal3\\eval_final\\fig5_training.png"
+  }
+}

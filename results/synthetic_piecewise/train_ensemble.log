@@ -1,0 +1,11 @@
+[ensemble] member seed=0 done: tov=6.179e-02 data=0.000
+[ensemble] member seed=1 done: tov=6.446e-02 data=0.000
+[ensemble] member seed=2 done: tov=6.491e-02 data=0.000
+[ensemble] member seed=3 done: tov=6.093e-02 data=0.000
+[ensemble] member seed=4 done: tov=6.512e-02 data=0.000
+members:
+   results\synthetic_piecewise\ensemble\member_0\final.pt
+   results\synthetic_piecewise\ensemble\member_1\final.pt
+   results\synthetic_piecewise\ensemble\member_2\final.pt
+   results\synthetic_piecewise\ensemble\member_3\final.pt
+   results\synthetic_piecewise\ensemble\member_4\final.pt

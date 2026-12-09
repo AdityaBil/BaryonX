@@ -1,0 +1,34 @@
+[warmup   100/500] tov=9.799e-02 distill=8.466e-03
+[warmup   200/500] tov=7.622e-02 distill=7.772e-03
+[warmup   300/500] tov=7.291e-02 distill=7.663e-03
+[warmup   400/500] tov=6.924e-02 distill=7.624e-03
+[warmup   500/500] tov=6.842e-02 distill=7.611e-03
+[warmup-lbfgs   20/150] total=6.650e-01 tov=6.644e-02 data=0.000
+[warmup-lbfgs   40/150] total=6.627e-01 tov=6.612e-02 data=0.000
+[warmup-lbfgs   60/150] total=6.621e-01 tov=6.634e-02 data=0.000
+[warmup-lbfgs   80/150] total=6.616e-01 tov=6.607e-02 data=0.000
+[warmup-lbfgs  100/150] total=6.606e-01 tov=6.630e-02 data=0.000
+[warmup-lbfgs  120/150] total=6.599e-01 tov=6.622e-02 data=0.000
+[warmup-lbfgs  140/150] total=6.595e-01 tov=6.710e-02 data=0.000
+[adam     1/600] total=9.871e+00 tov=6.703e-02 data=7.105 dist=7.379e-03 Mmax=1.958 (324s)
+[adam   100/600] total=9.642e+00 tov=6.901e-02 data=2.843 dist=3.621e-02 Mmax=2.024 (425s)
+[adam   200/600] total=1.219e+01 tov=6.755e-02 data=2.808 dist=3.180e-02 Mmax=2.015 (534s)
+[val adam step=840] gap_M=5.314e-02 gap_R=3.316e-02 gap_P=3.899e-02 score=1.253e-01
+[adam   300/600] total=1.428e+01 tov=6.683e-02 data=2.829 dist=2.725e-02 Mmax=2.030 (643s)
+[adam   400/600] total=1.600e+01 tov=6.660e-02 data=2.819 dist=2.457e-02 Mmax=2.028 (740s)
+[val adam step=1040] gap_M=4.587e-02 gap_R=4.118e-02 gap_P=4.520e-02 score=1.323e-01
+[adam   500/600] total=1.740e+01 tov=6.653e-02 data=2.802 dist=2.261e-02 Mmax=2.013 (900s)
+[adam   600/600] total=1.847e+01 tov=6.606e-02 data=2.802 dist=2.218e-02 Mmax=2.006 (1083s)
+[val adam step=1240] gap_M=4.370e-02 gap_R=4.325e-02 gap_P=4.681e-02 score=1.338e-01
+[lbfgs   20/200] total=3.060e+01 tov=6.622e-02 data=0.000
+[lbfgs   40/200] total=3.057e+01 tov=6.616e-02 data=0.000
+[lbfgs   60/200] total=3.053e+01 tov=6.611e-02 data=0.000
+[lbfgs   80/200] total=3.050e+01 tov=6.605e-02 data=0.000
+[lbfgs  100/200] total=3.048e+01 tov=6.603e-02 data=0.000
+[lbfgs  120/200] total=3.046e+01 tov=6.598e-02 data=0.000
+[lbfgs  140/200] total=3.045e+01 tov=6.594e-02 data=0.000
+[lbfgs  160/200] total=3.043e+01 tov=6.588e-02 data=0.000
+[lbfgs  180/200] total=3.040e+01 tov=6.578e-02 data=0.000
+[lbfgs  200/200] total=3.035e+01 tov=6.560e-02 data=0.000
+[val lbfgs step=1440] gap_M=5.248e-02 gap_R=4.428e-02 gap_P=5.074e-02 score=1.475e-01
+done -> results\synthetic_polytrope_direct\seed1\final.pt

@@ -1,0 +1,94 @@
+# Stage 1: recover a hidden polytropic EoS (SLy crust + relativistic rest-mass polytrope, Gamma = 2.75)
+# from 25 noisy synthetic (M, R) points.
+seed: 0
+dtype: float64
+threads: 2
+
+truth:
+  kind: polytrope          # SLy crust + P = K rho^Gamma core, causal
+  gamma: 2.75
+  rho_anchor: 1.0e14       # g/cm^3 (0.37 rho_sat < 0.5 rho_sat)
+
+data:
+  kind: synthetic
+  path: results/synthetic_polytrope/data.npz
+  n_stars: 25
+  mass_range: [1.0, 2.0]
+  sigma_m: [0.05, 0.12]    # M_sun
+  sigma_r_km: [0.3, 0.8]   # km
+  corr: [-0.3, 0.5]        # M-R correlation of each error ellipse
+  seed: 123
+
+model:
+  eos:
+    mode: causal           # 'causal' (hard c_s^2 in (0,1) via GL quadrature) | 'direct' (ln P MLP + soft penalty)
+    width: 48
+    depth: 3
+    activation: silu
+    n_quad: 12
+    n_table: 256
+    cs2_init: 0.25
+    gamma_init: 2.5
+    eps_max: 25.0
+    rho_anchor: 1.0e14
+  structure:
+    width: 64
+    depth: 4
+    activation: silu
+    fourier_features: 0
+    fourier_scale: 2.0
+    residual_learning: true
+
+sampling:
+  method: sobol            # sobol | lhs | random
+  n_collocation: 4096
+  r_min: 1.0e-3            # r~ = 0 is excluded
+  r_max: 0.9999
+  kappa: 1.8               # clustering towards the surface
+  eps_c_max: 22.0          # upper end of the central-density domain (dimensionless, x100 MeV/fm^3)
+  resample_every: 10
+  rar:
+    enabled: true
+    start: 500
+    every: 250
+    n_candidates: 16384
+    n_add: 256
+    max_extra: 2048
+
+loss:
+  n_curve: 80
+  curve_solver: tov_torch  # M-R curve from the differentiable RK4 solver (pure EoSNet), not the surrogate
+  tov_torch_steps: 150
+  distill_n_prof: 8
+  mmax_bound: null         # heavy-pulsar bound M_max >= 2.0 (set a number to enable)
+  mmax_scale: 0.1
+  weights: {tov: 30.0, data: 1.0, bc: 1.0, crust: 1.0, phys: 1.0, distill: 20.0}
+  balance: {enabled: true, every: 50, alpha: 0.9, terms: [tov, data, phys], max_weight: 10.0}
+
+train:
+  warmup_steps: 500        # physics-only AdamW on the structure net (EoS frozen)
+  warmup_lbfgs: 150        # ... then L-BFGS
+  eos_lr_scale: 1.0        # EoSNet learning rate relative to TOVStructureNet in the joint phase
+  adam_steps: 600
+  lr: 2.0e-3
+  lr_min: 1.0e-5
+  weight_decay: 1.0e-6
+  grad_clip: 1.0
+  lbfgs_iters: 200
+  lbfgs_mode: structure    # L-BFGS refines the structure net against the frozen EoS
+  lbfgs_history: 50
+  lbfgs_tov_scale: 2.0
+  val_every: 200
+  val_n: 8
+  log_every: 100
+  ckpt_every: 1000
+  out_dir: results/synthetic_polytrope
+
+ensemble:
+  K: 5
+  n_jobs: 2
+
+eval:
+  n_eps: 200
+  profile_eps_c: [4.0, 8.0, 14.0]   # central densities (x100 MeV/fm^3) for profile comparison
+  benchmark_n: 100
