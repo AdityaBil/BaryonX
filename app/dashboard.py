@@ -139,9 +139,14 @@ def load_run(run_dir: str, config_path: str, ckpt_name: str) -> dict | None:
                     "cov": ds.covariances()}
     else:
         ncfg = cfg.get("nicer", {})
+        raw_samples = ncfg.get("samples")
+        if isinstance(raw_samples, str):
+            raw_samples = str(_resolve_path(raw_samples))
+        elif isinstance(raw_samples, dict):
+            raw_samples = {k: str(_resolve_path(v)) for k, v in raw_samples.items()}
+        mock_p = _resolve_path(ncfg.get("mock_path", "data/nicer_mock_posteriors.npz"))
         _, samples, used_mock = load_nicer_likelihood(
-            ncfg.get("pulsars"), ncfg.get("samples"), ncfg.get("density", "kde"),
-            ncfg.get("mock_path", "data/nicer_mock_posteriors.npz"))
+            ncfg.get("pulsars"), raw_samples, ncfg.get("density", "kde"), str(mock_p))
         data = {"kind": "nicer", "samples": {k: v[:: max(1, len(v) // 700)] for k, v in samples.items()}}
 
     return {
@@ -272,19 +277,30 @@ def fig_mr(state: dict, rk_curve: dict | None, truth_curve: dict | None) -> plt.
     fig, ax = plt.subplots(figsize=(6.2, 4.6))
     m = state["m_grid"]
     b = state["mr_band"]
+    m_floor = max(0.5, float(np.nanmin(m)) - 0.35)
     if state["is_ensemble"]:
         ax.fill_betweenx(m, b["lo95"], b["hi95"], color=C_PINN, alpha=0.15, lw=0, label="PINN 95%")
         ax.fill_betweenx(m, b["lo68"], b["hi68"], color=C_PINN, alpha=0.30, lw=0, label="PINN 68%")
     ax.plot(b["med"], m, color=C_PINN, label="PINN median" if state["is_ensemble"] else "PINN")
+    r_vals = [b["lo95"][np.isfinite(b["lo95"])], b["hi95"][np.isfinite(b["hi95"])]]
+    m_vals = [m]
     if rk_curve is not None:
-        ok = np.isfinite(rk_curve["mass"])
-        ax.plot(rk_curve["radius_km"][ok], rk_curve["mass"][ok], "-.", color=C_RK, label="inferred EoS (RK45)")
+        ok = np.isfinite(rk_curve["mass"]) & (rk_curve["mass"] >= m_floor)
+        if ok.any():
+            ax.plot(rk_curve["radius_km"][ok], rk_curve["mass"][ok], "-.", color=C_RK, label="inferred EoS (RK45)")
+            r_vals.append(rk_curve["radius_km"][ok])
+            m_vals.append(rk_curve["mass"][ok])
     if truth_curve is not None:
-        ok = np.isfinite(truth_curve["mass"])
-        ax.plot(truth_curve["radius_km"][ok], truth_curve["mass"][ok], "--", color=C_TRUTH, label="ground truth")
+        ok = np.isfinite(truth_curve["mass"]) & (truth_curve["mass"] >= m_floor)
+        if ok.any():
+            ax.plot(truth_curve["radius_km"][ok], truth_curve["mass"][ok], "--", color=C_TRUTH, label="ground truth")
+            r_vals.append(truth_curve["radius_km"][ok])
+            m_vals.append(truth_curve["mass"][ok])
     data = state["data"]
     if data is not None and data["kind"] == "synthetic":
         ax.errorbar(data["radius"], data["mass"], color=C_DATA, fmt="o", ms=2.5, lw=0, label="synthetic data")
+        r_vals.append(data["radius"])
+        m_vals.append(data["mass"])
         for i in range(len(data["mass"])):
             cov = data["cov"][i][::-1, ::-1]
             vals, vecs = np.linalg.eigh(cov)
@@ -307,6 +323,22 @@ def fig_mr(state: dict, rk_curve: dict | None, truth_curve: dict | None) -> plt.
             lv = [zs[np.searchsorted(cum, q)] for q in (0.95, 0.68)]
             ax.contour(gx, gy, z, levels=lv, colors=[plt.cm.tab10(j)], linewidths=[0.8, 1.4])
             ax.plot([], [], color=plt.cm.tab10(j), label=f"PSR {name}")
+            r_vals.append(np.percentile(smp[:, 1], [2.5, 97.5]))
+            m_vals.append(np.percentile(smp[:, 0], [2.5, 97.5]))
+    r_cat = np.concatenate([np.atleast_1d(v) for v in r_vals if len(np.atleast_1d(v)) > 0])
+    m_cat = np.concatenate([np.atleast_1d(v) for v in m_vals if len(np.atleast_1d(v)) > 0])
+    r_fin = r_cat[np.isfinite(r_cat)]
+    m_fin = m_cat[np.isfinite(m_cat)]
+    if r_fin.size:
+        r_lo = max(5.0, float(np.min(r_fin)) - 1.2)
+        r_hi = min(25.0, float(np.max(r_fin)) + 1.5)
+        if r_lo < r_hi:
+            ax.set_xlim(r_lo, r_hi)
+    if m_fin.size:
+        m_lo = max(0.0, float(np.min(m_fin)) - 0.25)
+        m_hi = float(np.max(m_fin)) + 0.25
+        if m_lo < m_hi:
+            ax.set_ylim(m_lo, m_hi)
     ax.set(xlabel="R [km]", ylabel=r"M [$M_\odot$]")
     ax.legend(loc="lower left", fontsize=8)
     ax.set_title("Mass-radius relation")
@@ -317,32 +349,53 @@ def fig_mr(state: dict, rk_curve: dict | None, truth_curve: dict | None) -> plt.
 # --------------------------------------------------------------------------------------------------
 # UI
 # --------------------------------------------------------------------------------------------------
+PRESETS = (
+    ("Polytrope K=5 (Causal)", "results/synthetic_polytrope/ensemble", "configs/synthetic_polytrope.yaml", "best.pt"),
+    ("Piecewise SLy K=5", "results/synthetic_piecewise/ensemble", "configs/synthetic_piecewise.yaml", "best.pt"),
+    ("T6 Direct Ablation (n=3)", "results/synthetic_polytrope_direct", "configs/synthetic_polytrope.yaml", "best.pt"),
+    ("Mock NICER Demo K=5", "results/nicer/ensemble", "configs/nicer_inference.yaml", "best.pt"),
+)
+
+
+def _apply_preset(run: str, cfg: str, ckpt: str) -> None:
+    st.session_state["run_dir"] = run
+    st.session_state["config_path"] = cfg
+    st.session_state["ckpt_name"] = ckpt
+
+
 def main() -> None:
     st.set_page_config(page_title="Neutron-star EoS PINN", layout="wide")
     cli_run, cli_cfg, cli_ckpt = parse_args()
 
+    st.session_state.setdefault("run_dir", cli_run or "results/synthetic_polytrope/ensemble")
+    st.session_state.setdefault("config_path", cli_cfg or "configs/synthetic_polytrope.yaml")
+    st.session_state.setdefault("ckpt_name", cli_ckpt if cli_ckpt in ("final.pt", "best.pt") else "best.pt")
+
     st.sidebar.header("Run")
-    run_dir = st.sidebar.text_input("Run folder (or .pt file)", value=cli_run or "results/synthetic_polytrope/ensemble")
-    config_path = st.sidebar.text_input("Config YAML", value=cli_cfg or "configs/synthetic_polytrope.yaml")
-    ckpt_name = st.sidebar.selectbox("Checkpoint", ["final.pt", "best.pt"],
-                                     index=0 if cli_ckpt != "best.pt" else 1)
+    run_dir = st.sidebar.text_input("Run folder (or .pt file)", key="run_dir")
+    config_path = st.sidebar.text_input("Config YAML", key="config_path")
+    ckpt_name = st.sidebar.selectbox("Checkpoint", ["final.pt", "best.pt"], key="ckpt_name")
 
     resolved_cfg = _resolve_path(config_path)
     resolved_run = _resolve_path(run_dir)
     if not resolved_cfg.exists():
         st.error(f"Config not found: {config_path}")
         st.stop()
+        return
     if not resolved_run.exists():
         st.info(f"Run folder does not exist yet: {run_dir}")
         st.stop()
+        return
     try:
         state = load_run(str(resolved_run), str(resolved_cfg), ckpt_name)
     except Exception as exc:  # noqa: BLE001 - surface any loading problem instead of a traceback
         st.error(f"Could not load run: {exc}")
         st.stop()
+        return
     if state is None:
         st.info(f"No checkpoints named {ckpt_name} (or best.pt / final.pt) under {run_dir}.")
         st.stop()
+        return
 
     if state["used_mock"]:
         st.warning(MOCK_NOTICE)
@@ -438,5 +491,17 @@ def main() -> None:
             )
         st.caption("RK45 curve integrates the ensemble-median EoS; PINN is the PINN surrogate of the selected member.")
 
+    with st.sidebar.expander("Pre-trained runs", expanded=False):
+        for title, p_run, p_cfg, p_ckpt in PRESETS:
+            if _resolve_path(p_run).exists() and _resolve_path(p_cfg).exists():
+                st.button(
+                    title,
+                    key=f"preset_{p_run}",
+                    use_container_width=True,
+                    on_click=_apply_preset,
+                    args=(p_run, p_cfg, p_ckpt),
+                )
 
-main()
+
+if __name__ == "__main__":
+    main()

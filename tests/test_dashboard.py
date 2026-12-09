@@ -102,3 +102,17 @@ def test_dashboard_missing_run_stops_without_exception(tmp_path):
     at.run()
     assert not at.exception
     assert any("does not exist" in i.value for i in at.info)
+
+
+def test_root_streamlit_app_entrypoint_loads_and_switches_preset():
+    entry = ROOT / "streamlit_app.py"
+    assert entry.exists()
+    at = AppTest.from_file(str(entry), default_timeout=TIMEOUT)
+    at.run()
+    assert not at.exception
+    assert len(at.metric) >= 6
+    nicer_btns = [b for b in at.sidebar.button if "NICER" in b.label]
+    if nicer_btns:
+        nicer_btns[0].click().run()
+        assert not at.exception
+        assert any("mock NICER" in w.value for w in at.warning)

@@ -113,11 +113,20 @@ bash scripts/reproduce_all.sh --jobs 3
    python scripts/summarize_results.py --verify-readme
    ```
 
-6. **Launch the interactive Streamlit dashboard:**
+6. **Launch or deploy the interactive Streamlit dashboard:**
+
+   Local launch (either entrypoint):
 
    ```bash
+   streamlit run streamlit_app.py
+   # or with explicit CLI arguments:
    streamlit run app/dashboard.py -- --run results/synthetic_polytrope/ensemble --config configs/synthetic_polytrope.yaml --ckpt-name best.pt
    ```
+
+   **Public hosting (Streamlit Community Cloud):**
+   1. On [share.streamlit.io](https://share.streamlit.io/), click **Create app** -> **Yup, I have an app**.
+   2. Select repository **`AdityaBil/BaryonX`**, branch **`main`**, and main file path **`streamlit_app.py`**.
+   3. Root [requirements.txt](requirements.txt) automatically installs CPU-only PyTorch wheels (`--extra-index-url https://download.pytorch.org/whl/cpu`) alongside Streamlit, SciPy, NumPy, Matplotlib, and PyYAML, while [`.streamlit/config.toml`](.streamlit/config.toml) enables headless mode. All pre-trained ensembles (`results/`) are bundled in the repository and selectable from the sidebar **Pre-trained runs** presets.
 
 7. **Using real NICER posterior samples:**
    Set `nicer.samples` in `configs/nicer_inference.yaml` (or pass `--set nicer.samples=...`) to either:
@@ -131,7 +140,11 @@ bash scripts/reproduce_all.sh --jobs 3
 ```text
 neutron-star-eos-pinn/
 ├── pyproject.toml                       # Package metadata, dependencies, pytest config
+├── requirements.txt                     # CPU-only PyTorch + Streamlit cloud dependencies
+├── streamlit_app.py                     # Root Streamlit Community Cloud entrypoint
 ├── README.md                            # This document
+├── .streamlit/
+│   └── config.toml                      # Headless server & telemetry settings
 ├── app/
 │   └── dashboard.py                     # 3-tab Streamlit dashboard (EoS, Star, M-R)
 ├── configs/
@@ -171,8 +184,8 @@ neutron-star-eos-pinn/
 │   └── evaluation/
 │       ├── metrics.py                   # Forward RK45 validation, consistency_gap, speedups
 │       └── plotting.py                  # Diagnostic figures fig1_eos .. fig5_training (PNG/PDF)
-├── tests/                               # 12 test files, 80 unit/smoke/dashboard tests
-│   ├── test_dashboard.py                # 3 Streamlit AppTest checks
+├── tests/                               # 12 test files, 81 unit/smoke/dashboard tests
+│   ├── test_dashboard.py                # 4 Streamlit AppTest checks (incl. streamlit_app.py)
 │   ├── test_ensemble_spawn.py           # 2 float64 spawn-pool checks
 │   ├── test_eos_constraints.py          # 11 causal vs direct & quadrature checks
 │   ├── test_metrics.py                  # 3 forward_validate & consistency_gap checks
