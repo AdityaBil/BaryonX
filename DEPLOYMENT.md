@@ -73,7 +73,20 @@ Because the scientific backend requires PyTorch (`float64`), SciPy (`RK45`), and
 | Tier | Recommended Host | Sizing & Notes |
 |---|---|---|
 | **Frontend** (`frontend/`) | **Vercel** | Set Root Directory to `frontend`. Set `NEXT_PUBLIC_API_URL` to your deployed backend URL (e.g., `https://baryonx-api.onrender.com`). |
-| **Backend** (`backend/Dockerfile`) | **Render** (Starter/Standard), **Railway**, **Fly.io**, or **Google Cloud Run** | Allocate **1–2 GB RAM** and **1–2 vCPU** with `--workers 1` so the in-memory `lru_cache` shares loaded checkpoints across requests without duplicating PyTorch memory. |
+| **Backend** (`backend/Dockerfile`) | **Railway**, **Render** (Starter/Standard), **Fly.io**, or **Google Cloud Run** | Allocate **1–2 GB RAM** and **1–2 vCPU** with `--workers 1` so the in-memory `lru_cache` shares loaded checkpoints across requests without duplicating PyTorch memory. |
+
+### Deploying Backend on Railway
+
+Root `railway.toml` configures Railway to build `backend/Dockerfile` from the repository root
+with healthcheck `/api/health`, and `backend/Dockerfile` automatically binds `$PORT`:
+
+1. Create a **New Project** → **Deploy from GitHub repo** → select `AdityaBil/BaryonX`.
+2. Keep **Root Directory** empty (`/`) — do **not** set it to `backend`, because the Docker build also copies `src/`, `configs/`, `data/`, `results/`, `pyproject.toml`, and `README.md`.
+3. Under **Settings → Networking**, click **Generate Domain** (default target port `8000` matches `EXPOSE 8000`, or Railway's `$PORT` is bound automatically).
+4. Set **Variables** in Railway:
+   - `OMP_NUM_THREADS=2`
+   - `BARYONX_CORS_ORIGINS=https://<your-vercel-app>.vercel.app` (plus `*.vercel.app` previews are already matched by regex)
+5. Allocate at least **1 GB RAM** (PyTorch `float64` + 5-member ensemble caches), verify `https://<your-railway-domain>/api/health` returns `{"status":"ok",...}`, then connect Vercel by setting `NEXT_PUBLIC_DATA_MODE=api` and `NEXT_PUBLIC_API_URL=https://<your-railway-domain>`.
 
 ### Environment Variables
 
