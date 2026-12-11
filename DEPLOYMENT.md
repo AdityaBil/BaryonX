@@ -73,7 +73,23 @@ Because the scientific backend requires PyTorch (`float64`), SciPy (`RK45`), and
 | Tier | Recommended Host | Sizing & Notes |
 |---|---|---|
 | **Frontend** (`frontend/`) | **Vercel** | Set Root Directory to `frontend`. Set `NEXT_PUBLIC_API_URL` to your deployed backend URL (e.g., `https://baryonx-api.onrender.com`). |
-| **Backend** (`backend/Dockerfile`) | **Railway**, **Render** (Starter/Standard), **Fly.io**, or **Google Cloud Run** | Allocate **1–2 GB RAM** and **1–2 vCPU** with `--workers 1` so the in-memory `lru_cache` shares loaded checkpoints across requests without duplicating PyTorch memory. |
+| **Backend** (`backend/Dockerfile`) | **Render** (Free 512 MB or Starter), **Railway**, **Fly.io**, or **Google Cloud Run** | Tested RSS with 3 cached ensembles is ~259 MB (fits Render's 512 MB Free tier); keep `--workers 1` so `lru_cache` shares checkpoints without duplicating PyTorch memory. |
+
+### Deploying Backend on Render (Free Tier)
+
+Root `render.yaml` defines a Docker Blueprint (`plan: free`, `dockerfilePath: ./backend/Dockerfile`, `dockerContext: .`, `healthCheckPath: /api/health`), and `backend/Dockerfile` automatically binds Render's injected `$PORT`:
+
+1. Go to [render.com](https://render.com) → **New +** → **Blueprint** (or **Web Service**) → select `AdityaBil/BaryonX` (`main` branch).
+2. If creating a Web Service manually instead of Blueprint:
+   - **Language / Runtime:** `Docker`
+   - **Root Directory:** leave empty (repository root `.`, **not** `backend`)
+   - **Dockerfile Path:** `backend/Dockerfile` (auto-detected via `render.yaml` in Blueprint mode)
+   - **Instance Type:** `Free` (512 MB RAM, 0.1 CPU)
+   - **Health Check Path:** `/api/health`
+3. Environment variables (`render.yaml` sets `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`):
+   - Set `BARYONX_CORS_ORIGINS=https://<your-vercel-app>.vercel.app` (plus `*.vercel.app` previews already match by regex).
+4. Verify `https://<your-render-service>.onrender.com/api/health` returns `{"status":"ok","dtype":"torch.float64",...}`, then connect Vercel (`NEXT_PUBLIC_DATA_MODE=api` and `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com`).
+5. **Free-tier caveats:** Render Free services spin down after 15 min idle (~30–60 s cold wake-up; the Lab UI includes a **Retry** button) and share 0.1 vCPU, so the first RK45 curve calculation per experiment takes longer before being cached in memory.
 
 ### Deploying Backend on Railway
 

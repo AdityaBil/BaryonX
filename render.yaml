@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: baryonx-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"
+      - key: BARYONX_CORS_ORIGINS
+        value: http://localhost:3000,http://127.0.0.1:3000
