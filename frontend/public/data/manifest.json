@@ -1,0 +1,131 @@
+{
+  "mode": "static",
+  "experiments": [
+    {
+      "id": "polytrope-k5",
+      "name": "Polytrope K=5 (Causal)",
+      "short_label": "Polytrope K=5",
+      "category": "synthetic",
+      "description": "Stage 1 synthetic benchmark recovering a hidden relativistic polytrope (Gamma = 2.75) above the Read et al. SLy crust from 25 noisy (M, R) stars with correlated covariances. Trained as a 5-member deep ensemble with hard causal sound-speed quadrature.",
+      "run_dir": "results/synthetic_polytrope/ensemble",
+      "config_path": "configs/synthetic_polytrope.yaml",
+      "default_checkpoint": "best.pt",
+      "available_checkpoints": [
+        "best.pt"
+      ],
+      "n_members": 5,
+      "members": [
+        "member_0",
+        "member_1",
+        "member_2",
+        "member_3",
+        "member_4"
+      ],
+      "eos_mode": "causal",
+      "has_truth": true,
+      "is_mock_data": false,
+      "mock_notice": null,
+      "has_eval_metrics": true
+    },
+    {
+      "id": "piecewise-sly-k5",
+      "name": "Piecewise SLy K=5",
+      "short_label": "Piecewise SLy",
+      "category": "synthetic",
+      "description": "Stage 4 benchmark recovering the Read et al. (2009) 4-parameter SLy piecewise-polytrope EoS (M_max = 2.048 M_sun, R_1.4 = 11.705 km) from 30 noisy synthetic neutron-star observations using a 5-member causal PINN ensemble.",
+      "run_dir": "results/synthetic_piecewise/ensemble",
+      "config_path": "configs/synthetic_piecewise.yaml",
+      "default_checkpoint": "best.pt",
+      "available_checkpoints": [
+        "best.pt"
+      ],
+      "n_members": 5,
+      "members": [
+        "member_0",
+        "member_1",
+        "member_2",
+        "member_3",
+        "member_4"
+      ],
+      "eos_mode": "causal",
+      "has_truth": true,
+      "is_mock_data": false,
+      "mock_notice": null,
+      "has_eval_metrics": true
+    },
+    {
+      "id": "t6-direct-ablation",
+      "name": "T6 Direct Ablation (n=3)",
+      "short_label": "T6 Direct",
+      "category": "ablation",
+      "description": "Ablation baseline (3 seeds) replacing the hard causal Gauss-Legendre head with a direct ln P(ln eps) MLP and soft causality penalty. Demonstrates why unconstrained heads can violate causality (c_s^2 > 1) at supranuclear densities.",
+      "run_dir": "results/synthetic_polytrope_direct",
+      "config_path": "configs/synthetic_polytrope.yaml",
+      "default_checkpoint": "best.pt",
+      "available_checkpoints": [
+        "best.pt"
+      ],
+      "n_members": 3,
+      "members": [
+        "seed0",
+        "seed1",
+        "seed2"
+      ],
+      "eos_mode": "direct",
+      "has_truth": true,
+      "is_mock_data": false,
+      "mock_notice": null,
+      "has_eval_metrics": true
+    },
+    {
+      "id": "t6-causal-ablation",
+      "name": "T6 Causal Arm (n=3)",
+      "short_label": "T6 Causal",
+      "category": "ablation",
+      "description": "Matched 3-seed causal control arm for the T6 ablation study on the Gamma = 2.75 polytrope, enforcing 0 < c_s^2 < 1 and strict pressure monotonicity by construction.",
+      "run_dir": "results/synthetic_polytrope_causal3",
+      "config_path": "configs/synthetic_polytrope.yaml",
+      "default_checkpoint": "best.pt",
+      "available_checkpoints": [
+        "best.pt"
+      ],
+      "n_members": 3,
+      "members": [
+        "seed0",
+        "seed1",
+        "seed2"
+      ],
+      "eos_mode": "causal",
+      "has_truth": true,
+      "is_mock_data": false,
+      "mock_notice": null,
+      "has_eval_metrics": true
+    },
+    {
+      "id": "nicer-mock-k5",
+      "name": "Mock NICER Demo K=5",
+      "short_label": "Mock NICER",
+      "category": "nicer_mock",
+      "description": "Stage 2 pipeline demonstration performing marginal-likelihood inference over synthetic two-piece-normal mock (M, R) posteriors for PSR J0030+0451, PSR J0740+6620, and PSR J0437-4715 with a heavy-pulsar M_max >= 2.0 M_sun bound. Not real Zenodo NICER samples.",
+      "run_dir": "results/nicer/ensemble",
+      "config_path": "configs/nicer_inference.yaml",
+      "default_checkpoint": "best.pt",
+      "available_checkpoints": [
+        "best.pt"
+      ],
+      "n_members": 5,
+      "members": [
+        "member_0",
+        "member_1",
+        "member_2",
+        "member_3",
+        "member_4"
+      ],
+      "eos_mode": "causal",
+      "has_truth": false,
+      "is_mock_data": true,
+      "mock_notice": "Pipeline demo (mock NICER posteriors) \u2014 reconstructed from approximate published 68% credible intervals, not real Zenodo posterior samples.",
+      "has_eval_metrics": true
+    }
+  ]
+}

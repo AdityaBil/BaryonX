@@ -1,0 +1,104 @@
+# BaryonX — Deployment & Architecture Guide
+
+BaryonX runs as a decoupled two-tier scientific web application:
+
+1. **Frontend (`frontend/`)**: Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Framer Motion, Three.js / React Three Fiber, Plotly.js, and KaTeX.
+2. **Scientific Backend (`backend/`)**: FastAPI + Uvicorn wrapping the existing `src/ns_pinn` PyTorch (`float64`) + SciPy (`RK45`) scientific implementation and pretrained checkpoints in `results/`.
+
+---
+
+## 1. Local Development
+
+### Backend (FastAPI + PyTorch float64)
+
+```bash
+# From the repository root
+pip install --extra-index-url https://download.pytorch.org/whl/cpu -r backend/requirements.txt
+pip install -e . --no-deps --no-build-isolation
+
+uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Verify health: `curl http://127.0.0.1:8000/api/health`
+
+### Frontend (Next.js)
+
+```bash
+cd frontend
+cp .env.example .env.local
+# Default NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+---
+
+## 2. Production Hosting Architecture
+
+### Free static portfolio deployment
+
+The frontend can run without hosting PyTorch or the FastAPI service. Export the
+existing `best.pt` benchmark outputs into static JSON assets:
+
+```bash
+python scripts/export_frontend_data.py
+cd frontend
+npm run typecheck
+npm run build
+```
+
+The default frontend mode is now `static`, so it reads from
+`frontend/public/data/`. Deploy `frontend/` as the Vercel project root without
+setting `NEXT_PUBLIC_API_URL`. PINN training, checkpoint generation, and the
+scientific source code remain local and unchanged. Static profile controls use
+the nearest exported central-density sample; live RK45/profile recalculation is
+available in API mode.
+
+For local live inference instead, set `NEXT_PUBLIC_DATA_MODE=api` and run the
+FastAPI service on port 8000.
+
+Because the scientific backend requires PyTorch (`float64`), SciPy (`RK45`), and ~23 MB of `.pt` checkpoints, **do not attempt to run the Python backend inside Vercel serverless functions**. Host the two tiers separately:
+
+| Tier | Recommended Host | Sizing & Notes |
+|---|---|---|
+| **Frontend** (`frontend/`) | **Vercel** | Set Root Directory to `frontend`. Set `NEXT_PUBLIC_API_URL` to your deployed backend URL (e.g., `https://baryonx-api.onrender.com`). |
+| **Backend** (`backend/Dockerfile`) | **Render** (Starter/Standard), **Railway**, **Fly.io**, or **Google Cloud Run** | Allocate **1–2 GB RAM** and **1–2 vCPU** with `--workers 1` so the in-memory `lru_cache` shares loaded checkpoints across requests without duplicating PyTorch memory. |
+
+### Environment Variables
+
+#### Backend
+| Variable | Default | Purpose |
+|---|---|---|
+| `BARYONX_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated allowed frontend origins (e.g., `https://baryonx.vercel.app`). `https://*.vercel.app` is also allowed by regex. |
+| `OMP_NUM_THREADS` | `2` | Caps PyTorch CPU thread contention on shared containers. |
+
+#### Frontend
+| Variable | Default | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `http://127.0.0.1:8000` | Base URL of the deployed FastAPI backend (no trailing slash). |
+
+---
+
+## 3. API Endpoints
+
+- `GET /api/health` — Backend status, active dtype (`torch.float64`), PyTorch version, cache count
+- `GET /api/experiments` — Registry of all pretrained runs (`polytrope-k5`, `piecewise-sly-k5`, `t6-direct-ablation`, `t6-causal-ablation`, `nicer-mock-k5`)
+- `GET /api/experiments/{id}?checkpoint=best.pt|final.pt` — Config, density domain, crust–core anchor, precomputed `metrics.json`
+- `GET /api/eos?experiment=...&checkpoint=...&member=...&eps_c_mev=...` — $P(\epsilon)$ and $c_s^2(\epsilon/\epsilon_{\mathrm{sat}})$ with 68%/95% ensemble bands and ground truth
+- `GET /api/star/profile?experiment=...&checkpoint=...&member=...&eps_c_mev=...` — PINN vs RK45 internal profiles $m(r)$, $P(r)$, $\epsilon(r)$ and relative differences
+- `GET /api/mass-radius?experiment=...&checkpoint=...&member=...` — PINN M–R bands, RK45 forward-validated curve, truth curve, synthetic covariance ellipses or NICER mock KDE contours, $R_{1.4}$ & $M_{\max}$
+- `GET /api/metrics?experiment=...&checkpoint=...` — Precomputed evaluation artifact (`metrics.json`)
+
+---
+
+## 4. Verification & Test Suite
+
+```bash
+# Run all existing ns_pinn unit/smoke/dashboard tests + FastAPI integration tests
+python -W "error:::ns_pinn" -m pytest -q
+
+# Typecheck & build frontend
+cd frontend && npm run typecheck && npm run build
+```

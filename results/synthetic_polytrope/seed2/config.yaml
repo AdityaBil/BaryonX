@@ -1,0 +1,100 @@
+data:
+  corr:
+  - -0.3
+  - 0.5
+  kind: synthetic
+  mass_range:
+  - 1.0
+  - 2.0
+  n_stars: 25
+  path: results/synthetic_polytrope/data.npz
+  seed: 123
+  sigma_m:
+  - 0.05
+  - 0.12
+  sigma_r_km:
+  - 0.3
+  - 0.8
+dtype: float64
+ensemble:
+  K: 5
+  n_jobs: 2
+eval:
+  benchmark_n: 100
+  n_eps: 200
+  profile_eps_c:
+  - 4.0
+  - 8.0
+  - 14.0
+loss:
+  balance:
+    alpha: 0.9
+    enabled: true
+    every: 50
+    max_weight: 10000.0
+    terms:
+    - tov
+    - data
+    - phys
+  mmax_bound: null
+  n_curve: 160
+  weights:
+    bc: 1.0
+    crust: 1.0
+    data: 1.0
+    phys: 1.0
+    tov: 30.0
+model:
+  eos:
+    activation: silu
+    cs2_init: 0.25
+    depth: 3
+    eps_max: 25.0
+    gamma_init: 2.5
+    mode: causal
+    n_quad: 12
+    n_table: 256
+    rho_anchor: 1.0e14
+    width: 48
+  structure:
+    activation: silu
+    depth: 4
+    fourier_features: 0
+    fourier_scale: 2.0
+    width: 64
+sampling:
+  eps_c_max: 22.0
+  kappa: 1.8
+  method: sobol
+  n_collocation: 4096
+  r_max: 0.9999
+  r_min: 0.001
+  rar:
+    enabled: true
+    every: 250
+    max_extra: 2048
+    n_add: 256
+    n_candidates: 16384
+    start: 500
+  resample_every: 10
+seed: 0
+threads: 2
+train:
+  adam_steps: 2000
+  ckpt_every: 1000
+  eos_lr_scale: 0.3
+  grad_clip: 1.0
+  lbfgs_history: 50
+  lbfgs_iters: 800
+  lbfgs_tov_scale: 1.0
+  log_every: 100
+  lr: 0.002
+  lr_min: 1.0e-05
+  out_dir: results/synthetic_polytrope
+  warmup_lbfgs: 600
+  warmup_steps: 1500
+  weight_decay: 1.0e-06
+truth:
+  gamma: 2.75
+  kind: polytrope
+  rho_anchor: 1.0e14

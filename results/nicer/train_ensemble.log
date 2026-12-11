@@ -1,0 +1,11 @@
+[ensemble] member seed=0 done: tov=6.573e-02 data=0.000
+[ensemble] member seed=1 done: tov=6.601e-02 data=0.000
+[ensemble] member seed=2 done: tov=6.720e-02 data=0.000
+[ensemble] member seed=3 done: tov=6.547e-02 data=0.000
+[ensemble] member seed=4 done: tov=6.755e-02 data=0.000
+members:
+   results\nicer\ensemble\member_0\final.pt
+   results\nicer\ensemble\member_1\final.pt
+   results\nicer\ensemble\member_2\final.pt
+   results\nicer\ensemble\member_3\final.pt
+   results\nicer\ensemble\member_4\final.pt

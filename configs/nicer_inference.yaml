@@ -1,0 +1,90 @@
+# Stage 4c: inverse inference on NICER (M, R) posteriors -- no hidden truth, so no error metrics.
+# With `nicer.samples: null` the pipeline falls back to mock posteriors built from the published
+# credible intervals; figures are labelled "Pipeline demo (mock NICER posteriors)".
+seed: 0
+dtype: float64
+threads: 2
+
+data:
+  kind: nicer
+  path: results/nicer/data.npz   # unused for kind: nicer (kept so scripts share one schema)
+
+nicer:
+  pulsars: [J0030+0451, J0740+6620, J0437-4715]
+  samples: null            # null -> mock posteriors; or a .npz / {pulsar: path} of real samples
+  density: kde             # kde | gaussian | gmm
+  mock_path: data/nicer_mock_posteriors.npz
+
+model:
+  eos:
+    mode: causal
+    width: 48
+    depth: 3
+    activation: silu
+    n_quad: 12
+    n_table: 256
+    cs2_init: 0.25
+    gamma_init: 2.5
+    eps_max: 25.0
+    rho_anchor: 1.0e14
+  structure:
+    width: 64
+    depth: 4
+    activation: silu
+    fourier_features: 0
+    fourier_scale: 2.0
+    residual_learning: true
+
+sampling:
+  method: sobol
+  n_collocation: 4096
+  r_min: 1.0e-3
+  r_max: 0.9999
+  kappa: 1.8
+  eps_c_max: 22.0
+  resample_every: 10
+  rar:
+    enabled: true
+    start: 500
+    every: 250
+    n_candidates: 16384
+    n_add: 256
+    max_extra: 2048
+
+loss:
+  n_curve: 80
+  curve_solver: tov_torch
+  tov_torch_steps: 150
+  distill_n_prof: 8
+  mmax_bound: 2.0          # NICER already measures >= 2 M_sun pulsars; keep the bound on
+  mmax_scale: 0.1
+  weights: {tov: 30.0, data: 1.0, bc: 1.0, crust: 1.0, phys: 1.0, distill: 20.0}
+  balance: {enabled: true, every: 50, alpha: 0.9, terms: [tov, data, phys], max_weight: 10.0}
+
+train:
+  warmup_steps: 500
+  warmup_lbfgs: 150
+  eos_lr_scale: 1.0
+  adam_steps: 600
+  lr: 2.0e-3
+  lr_min: 1.0e-5
+  weight_decay: 1.0e-6
+  grad_clip: 1.0
+  lbfgs_iters: 200
+  lbfgs_mode: structure
+  lbfgs_history: 50
+  lbfgs_tov_scale: 2.0
+  val_every: 200
+  val_n: 8
+  log_every: 100
+  ckpt_every: 1000
+  out_dir: results/nicer
+
+ensemble:
+  K: 5
+  n_jobs: 2
+
+eval:
+  n_eps: 200
+  profile_eps_c: [3.0, 7.0, 12.0]
+  benchmark_n: 100
