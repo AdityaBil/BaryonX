@@ -82,8 +82,14 @@ export function PlotlyChart({
     });
 
     const observer = new ResizeObserver(() => {
-      if (plotlyModule && node) {
+      // The tab transition can unmount or purge the plot while a resize callback
+      // is still queued; Plotly throws if the node is no longer a live plot div.
+      if (!active || !plotlyModule || !node || !node.isConnected) return;
+      if (!node.classList.contains("js-plotly-plot")) return;
+      try {
         plotlyModule.Plots.resize(node);
+      } catch {
+        // Element is being removed by AnimatePresence; nothing to resize.
       }
     });
     observer.observe(node);

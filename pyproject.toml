@@ -19,7 +19,8 @@ dependencies = [
 
 [project.optional-dependencies]
 app = ["streamlit>=1.30"]
-dev = ["pytest>=7.4", "streamlit>=1.30"]
+api = ["fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2.7"]
+dev = ["pytest>=7.4", "streamlit>=1.30", "fastapi>=0.115", "uvicorn[standard]>=0.30"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

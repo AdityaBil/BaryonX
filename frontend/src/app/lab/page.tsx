@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   Activity,
   AlertTriangle,
@@ -13,6 +13,7 @@ import {
   Sliders,
 } from "lucide-react";
 import {
+  IS_STATIC_MODE,
   fetchEos,
   fetchExperimentDetail,
   fetchExperiments,
@@ -60,6 +61,8 @@ export default function LaboratoryPage() {
   const [loadingRun, setLoadingRun] = useState<boolean>(true);
   const [loadingProfile, setLoadingProfile] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [registryEmpty, setRegistryEmpty] = useState<boolean>(false);
+  const [retryTick, setRetryTick] = useState<number>(0);
 
   // Debounce central-density slider for smooth backend RK45/PINN updates
   useEffect(() => {
@@ -68,12 +71,15 @@ export default function LaboratoryPage() {
     return () => clearTimeout(handle);
   }, [logEpsC]);
 
-  // 1. Load experiment registry once
+  // 1. Load experiment registry once (and on manual retry)
   useEffect(() => {
     const ac = new AbortController();
+    setError(null);
     fetchExperiments(ac.signal)
       .then((list) => {
         setExperiments(list);
+        setRegistryEmpty(list.length === 0);
+        if (list.length === 0) setLoadingRun(false);
         if (list.length > 0 && !list.some((e) => e.id === experimentId)) {
           setExperimentId(list[0].id);
         }
@@ -81,30 +87,45 @@ export default function LaboratoryPage() {
       .catch((err) => {
         if (err.name !== "AbortError") {
           setError(
-            `Cannot reach BaryonX FastAPI backend (${err.message}). Ensure uvicorn is running on port 8000 or NEXT_PUBLIC_API_URL is configured.`
+            IS_STATIC_MODE
+              ? `Cannot load static BaryonX dataset (${err.message}). Run scripts/export_frontend_data.py or set NEXT_PUBLIC_DATA_MODE=api.`
+              : `Cannot reach BaryonX FastAPI backend (${err.message}). Ensure uvicorn is running on port 8000 or NEXT_PUBLIC_API_URL is configured.`
           );
           setLoadingRun(false);
         }
       });
     return () => ac.abort();
-  }, []);
+  }, [retryTick]);
 
   // 2. Load experiment detail + M-R whenever experiment / checkpoint / member changes
   useEffect(() => {
-    const ac = new AbortController();
+    // Without any local run there is nothing to load; the empty-registry
+    // banner explains which folders must exist.
+    if (experiments.length === 0) return;
+    // Runs are never aborted mid-flight: a superseded request that is cancelled
+    // right after the detail response leaves the M-R payload stale. Stale results
+    // are dropped with the flag instead, and the EoS payload is owned by effect 3.
+    let stale = false;
     setLoadingRun(true);
     setError(null);
 
-    fetchExperimentDetail(experimentId, checkpoint, ac.signal)
-      .then(async (det) => {
+    (async () => {
+      try {
+        const det = await fetchExperimentDetail(experimentId, checkpoint);
+        if (stale) return;
         setDetail(det);
-        const validMembers = det.is_ensemble ? ["ensemble_median", ...det.members] : det.members;
-        const resolvedMember = validMembers.includes(member) ? member : validMembers[0];
-        if (resolvedMember !== member) {
-          setMember(resolvedMember);
+
+        const validCheckpoints = det.available_checkpoints;
+        if (validCheckpoints.length > 0 && !validCheckpoints.includes(checkpoint)) {
+          setCheckpoint(det.default_checkpoint as CheckpointName);
+          return;
         }
 
-        // Clamp slider to experiment domain
+        const validMembers = det.is_ensemble ? ["ensemble_median", ...det.members] : det.members;
+        const resolvedMember = validMembers.includes(member) ? member : validMembers[0];
+        if (resolvedMember !== member) setMember(resolvedMember);
+
+        // Clamp the slider to the experiment domain
         const clampedEps = Math.min(
           det.domain.eps_max_mev,
           Math.max(det.domain.eps_min_mev, debouncedEpsC)
@@ -113,76 +134,58 @@ export default function LaboratoryPage() {
           setLogEpsC(Math.log10(det.domain.default_eps_c_mev));
         }
 
-        const [mr, eos] = await Promise.all([
-          fetchMassRadius(
-            { experiment: experimentId, checkpoint, member: resolvedMember },
-            ac.signal
-          ),
-          fetchEos(
-            {
-              experiment: experimentId,
-              checkpoint,
-              member: resolvedMember,
-              eps_c_mev: clampedEps,
-            },
-            ac.signal
-          ),
-        ]);
+        const mr = await fetchMassRadius({
+          experiment: experimentId,
+          checkpoint,
+          member: resolvedMember,
+        });
+        if (stale) return;
         setMrData(mr);
-        setEosData(eos);
         setLoadingRun(false);
-      })
-      .catch((err) => {
-        if (err.name !== "AbortError") {
-          setError(err.message);
-          setLoadingRun(false);
-        }
-      });
+      } catch (err) {
+        if (stale) return;
+        setError(err instanceof Error ? err.message : "Request failed");
+        setLoadingRun(false);
+      }
+    })();
 
-    return () => ac.abort();
-  }, [experimentId, checkpoint, member]);
+    return () => {
+      stale = true;
+    };
+  }, [experimentId, checkpoint, member, experiments.length, retryTick]);
 
   // 3. Load live star profile + EoS marker when central density slider moves
   useEffect(() => {
     if (!detail) return;
-    const ac = new AbortController();
+    // Same rule as effect 2: let the requests finish and drop stale answers.
+    let stale = false;
     setLoadingProfile(true);
     const validMembers = detail.is_ensemble ? ["ensemble_median", ...detail.members] : detail.members;
     const resolvedMember = validMembers.includes(member) ? member : validMembers[0];
 
-    Promise.all([
-      fetchStarProfile(
-        {
-          experiment: experimentId,
-          checkpoint,
-          member: resolvedMember,
-          eps_c_mev: debouncedEpsC,
-        },
-        ac.signal
-      ),
-      fetchEos(
-        {
-          experiment: experimentId,
-          checkpoint,
-          member: resolvedMember,
-          eps_c_mev: debouncedEpsC,
-        },
-        ac.signal
-      ),
-    ])
+    const profileParams = {
+      experiment: experimentId,
+      checkpoint,
+      member: resolvedMember,
+      eps_c_mev: debouncedEpsC,
+    };
+
+    Promise.all([fetchStarProfile(profileParams), fetchEos(profileParams)])
       .then(([prof, eos]) => {
+        if (stale) return;
         setStarData(prof);
         setEosData(eos);
         setLoadingProfile(false);
       })
       .catch((err) => {
-        if (err.name !== "AbortError") {
-          setError(err.message);
-          setLoadingProfile(false);
-        }
+        if (stale) return;
+        setError(err instanceof Error ? err.message : "Request failed");
+        setLoadingProfile(false);
       });
 
-    return () => ac.abort();
+    return () => {
+      stale = true;
+    };
   }, [experimentId, checkpoint, member, debouncedEpsC, detail]);
 
   const epsDomain = detail?.domain ?? {
@@ -254,10 +257,31 @@ export default function LaboratoryPage() {
         </div>
       )}
 
+      {/* Empty registry Banner */}
+      {registryEmpty && (
+        <div className="mb-6 rounded-xl border border-plasma/45 bg-plasma/10 p-4 font-mono text-xs text-amber-100">
+          <strong>No pretrained runs found.</strong> The API only lists presets whose run folder and
+          config file both exist, resolved from the project root. Expected paths:{" "}
+          <code>results/synthetic_polytrope/ensemble</code>,{" "}
+          <code>results/synthetic_piecewise/ensemble</code>,{" "}
+          <code>results/nicer/ensemble</code> with <code>configs/*.yaml</code>. Start uvicorn from the
+          project root so relative paths resolve.
+        </div>
+      )}
+
       {/* Error Banner */}
       {error && (
-        <div className="mb-6 rounded-xl border border-crimsoncausal/50 bg-crimsoncausal/10 p-4 font-mono text-xs text-rose-200">
-          <strong>Backend Error:</strong> {error}
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-crimsoncausal/50 bg-crimsoncausal/10 p-4 font-mono text-xs text-rose-200">
+          <span className="flex-1">
+            <strong>Backend Error:</strong> {error}
+          </span>
+          <button
+            type="button"
+            onClick={() => setRetryTick((t) => t + 1)}
+            className="rounded-lg border border-crimsoncausal/60 bg-crimsoncausal/20 px-3 py-1.5 font-mono text-xs text-rose-100 hover:bg-crimsoncausal/30"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -300,20 +324,25 @@ export default function LaboratoryPage() {
                 Checkpoint Artifact
               </label>
               <div className="mt-1.5 grid grid-cols-2 gap-2">
-                {(["best.pt", "final.pt"] as CheckpointName[]).map((ck) => (
-                  <button
-                    key={ck}
-                    type="button"
-                    onClick={() => setCheckpoint(ck)}
-                    className={`rounded-lg border px-3 py-2 font-mono text-xs transition ${
-                      checkpoint === ck
-                        ? "border-cyanpulse/60 bg-cyanpulse/15 text-cyanbright"
-                        : "border-slate-800 bg-void/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
-                    }`}
-                  >
-                    {ck}
-                  </button>
-                ))}
+                {(["best.pt", "final.pt"] as CheckpointName[]).map((ck) => {
+                  const available = (detail?.available_checkpoints ?? ["best.pt", "final.pt"]).includes(ck);
+                  return (
+                    <button
+                      key={ck}
+                      type="button"
+                      disabled={!available}
+                      title={available ? `Use ${ck}` : `${ck} is not present for this run`}
+                      onClick={() => setCheckpoint(ck)}
+                      className={`rounded-lg border px-3 py-2 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                        checkpoint === ck
+                          ? "border-cyanpulse/60 bg-cyanpulse/15 text-cyanbright"
+                          : "border-slate-800 bg-void/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
+                      }`}
+                    >
+                      {ck}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -392,14 +421,9 @@ export default function LaboratoryPage() {
               <p className="mt-4">Loading PyTorch float64 checkpoints &amp; computing RK45 validation...</p>
             </div>
           ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.25 }}
-              >
+            // Tab content swaps immediately: no exit animation gate, so the view still
+            // changes when animations are paused (reduced motion, hidden tab).
+            <div key={activeTab}>
                 {activeTab === "overview" && eosData && starData && mrData && (
                   <div className="space-y-6">
                     {/* Overview Telemetry Grid */}
@@ -537,6 +561,18 @@ export default function LaboratoryPage() {
 
                 {activeTab === "mr" && mrData && <MassRadiusExplorer mr={mrData} />}
 
+                {/* Missing-data state: a tab whose payload failed or is still empty */}
+                {activeTab !== "models" &&
+                  ((activeTab === "overview" && !(eosData && starData && mrData)) ||
+                    (activeTab === "eos" && !eosData) ||
+                    (activeTab === "star" && !starData) ||
+                    (activeTab === "mr" && !mrData)) && (
+                    <div className="lab-panel rounded-2xl p-8 text-center font-mono text-xs text-slate-400">
+                      No data for this view. Check the backend error banner above, then confirm that
+                      the run folder, config file and checkpoint exist under the project root.
+                    </div>
+                  )}
+
                 {activeTab === "models" && (
                   <ModelExplorer
                     experiments={experiments}
@@ -549,8 +585,7 @@ export default function LaboratoryPage() {
                     }}
                   />
                 )}
-              </motion.div>
-            </AnimatePresence>
+            </div>
           )}
         </section>
       </div>

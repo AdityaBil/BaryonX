@@ -108,26 +108,31 @@ const CONCEPTS = [
   },
 ];
 
+// Values are copied from the checked-in evaluation artifacts (best.pt):
+//   results/synthetic_polytrope/eval_ensemble_best/metrics.json
+//   results/synthetic_piecewise/eval_best/metrics.json
+//   results/nicer/eval_best/metrics.json
+// The Laboratory page reads either static exports (frontend/public/data/) or live FastAPI endpoints.
 const VERIFIED_METRICS = [
   {
-    label: "Polytrope K=5 RK45 R(M) L2",
-    value: "0.51%",
-    sub: "final.pt member mean · |ΔR₁.₄| = 0.019 km",
+    label: "Polytrope K=5 RK45 R(M) Rel L2",
+    value: "0.76%",
+    sub: "member mean · median |ΔR₁.₄| = 0.097 km",
   },
   {
     label: "Causal Violation Rate",
     value: "0.000",
-    sub: "0 < c_s² < 1 guaranteed across all causal seeds",
+    sub: "0 < c_s² < 1 for every causal ensemble member",
   },
   {
     label: "Piecewise SLy K=5 |ΔR₁.₄|",
-    value: "0.136 km",
+    value: "0.138 km",
     sub: "Forward-validated RK45 vs Read et al. SLy truth",
   },
   {
     label: "Surrogate Inference Speedup",
-    value: "1,535×–5,127×",
-    sub: "100-star M–R curve: ~2–4 ms vs 4–13 s SciPy RK45",
+    value: "1,535×–3,445×",
+    sub: "100-star M–R curve: 2.5–3.6 ms vs 5.6–8.5 s SciPy RK45",
   },
 ];
 
@@ -318,7 +323,7 @@ export default function HomePage() {
             <div>
               <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.18em] text-emeraldtruth">
                 <GitBranch className="h-3.5 w-3.5" />
-                Verified Repository Benchmarks (metrics.json)
+                Verified Repository Benchmarks (results/*/metrics.json, best.pt)
               </div>
               <h2 className="mt-2 font-display text-2xl font-semibold text-white sm:text-3xl">
                 Measured Scientific Performance

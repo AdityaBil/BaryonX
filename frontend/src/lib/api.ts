@@ -12,6 +12,7 @@ import type {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
 const DATA_MODE = process.env.NEXT_PUBLIC_DATA_MODE || (API_BASE ? "api" : "static");
 const STATIC_MODE = DATA_MODE !== "api";
+export const IS_STATIC_MODE = STATIC_MODE;
 
 type StaticProfileEntry = { eps_c_mev: number; data: StarProfileResponse };
 type StaticRun = {
@@ -87,7 +88,14 @@ async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
     let detail = `Request failed (${res.status})`;
     try {
       const err = await res.json();
-      if (err?.detail) detail = String(err.detail);
+      if (Array.isArray(err?.detail)) {
+        // FastAPI validation errors are a list of {loc, msg} objects.
+        detail = err.detail
+          .map((item: any) => `${Array.isArray(item?.loc) ? item.loc.join(".") + ": " : ""}${item?.msg ?? "invalid value"}`)
+          .join("; ");
+      } else if (err?.detail) {
+        detail = String(err.detail);
+      }
     } catch {
       // ignore parse failure
     }

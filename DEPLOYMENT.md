@@ -16,22 +16,31 @@ BaryonX runs as a decoupled two-tier scientific web application:
 pip install --extra-index-url https://download.pytorch.org/whl/cpu -r backend/requirements.txt
 pip install -e . --no-deps --no-build-isolation
 
-uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Verify health: `curl http://127.0.0.1:8000/api/health`
+
+The backend resolves `results/`, `configs/` and `data/` relative to the repository root, so
+start it from the repository root (not from `backend/`).
 
 ### Frontend (Next.js)
 
 ```bash
 cd frontend
-cp .env.example .env.local
-# Default NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-npm install
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000` and use the **Laboratory** page.
+
+By default (when `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_DATA_MODE` are unset), the frontend
+reads static JSON bundles exported into `frontend/public/data/`. For live PyTorch/RK45
+inference locally, copy `frontend/.env.example` to `frontend/.env.local`, set
+`NEXT_PUBLIC_DATA_MODE=api`, and keep `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000` so the
+browser calls FastAPI directly (avoiding a rewrite-proxy timeout on the first load of a
+5-member ensemble, ~30 s of cold PyTorch loading). Alternatively, run both tiers via
+`docker compose up --build` using `docker-compose.yml`.
 
 ---
 

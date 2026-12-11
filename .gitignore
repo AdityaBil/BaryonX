@@ -1,3 +1,16 @@
+# Node / Next.js frontend
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
+frontend/tsconfig.tsbuildinfo
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Local run logs
+*.log
+
 # Python caches and test/tool state
 __pycache__/
 *.py[cod]
@@ -21,8 +34,3 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
-
-# Frontend dependencies and generated output
-node_modules/
-.next/
-*.tsbuildinfo

@@ -4,6 +4,10 @@
 
 :root {
   color-scheme: dark;
+  /* Local font stacks: keeps rendering independent of any remote font service. */
+  --font-inter: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-space-grotesk: "Segoe UI Semibold", "Trebuchet MS", system-ui, sans-serif;
+  --font-jetbrains-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
 }
 
 html {
@@ -76,6 +80,20 @@ input[type="range"].sci-slider::-webkit-slider-thumb {
 
 input[type="range"].sci-slider::-webkit-slider-thumb:hover {
   transform: scale(1.18);
+}
+
+/* Value change marker for numeric readouts (no interpolation between values) */
+@keyframes value-fade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.value-fade {
+  animation: value-fade 0.28s ease-out;
 }
 
 /* KaTeX dark mode polish */

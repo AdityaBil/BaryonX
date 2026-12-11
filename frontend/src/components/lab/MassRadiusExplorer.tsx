@@ -11,7 +11,41 @@ interface MassRadiusExplorerProps {
   mr: MassRadiusResponse;
 }
 
+const finite = (v: number | null | undefined): v is number =>
+  typeof v === "number" && Number.isFinite(v);
+
 export function MassRadiusExplorer({ mr }: MassRadiusExplorerProps) {
+  // Axis limits follow the data instead of fixed limits, so no curve or
+  // observation ellipse is clipped for unusual runs (e.g. the mock NICER preset).
+  const axisRanges = useMemo(() => {
+    const rVals = [
+      ...mr.pinn_radius_band_km.lo95,
+      ...mr.pinn_radius_band_km.hi95,
+      ...mr.pinn_radius_band_km.med,
+      ...mr.rk45_curve.radius_km,
+      ...(mr.truth_curve?.radius_km ?? []),
+      ...(mr.synthetic_observations?.map((o) => o.radius_km) ?? []),
+      ...(mr.nicer_contours?.flatMap((c) => c.r_grid) ?? []),
+    ].filter(finite);
+    const mVals = [
+      ...mr.m_grid_msun,
+      ...mr.rk45_curve.mass_msun,
+      ...(mr.truth_curve?.mass_msun ?? []),
+      ...(mr.synthetic_observations?.map((o) => o.mass_msun) ?? []),
+      ...(mr.nicer_contours?.flatMap((c) => c.m_grid) ?? []),
+    ].filter(finite);
+
+    const rLo = rVals.length ? Math.max(4.0, Math.min(...rVals) - 0.5) : 8.5;
+    const rHi = rVals.length ? Math.min(25.0, Math.max(...rVals) + 0.7) : 16.5;
+    const mLo = mVals.length ? Math.max(0.0, Math.min(...mVals) - 0.15) : 0.7;
+    const mHi = mVals.length ? Math.min(3.0, Math.max(...mVals) + 0.15) : 2.45;
+
+    return {
+      xaxis: [rLo, Math.max(rHi, rLo + 0.5)] as [number, number],
+      yaxis: [mLo, Math.max(mHi, mLo + 0.2)] as [number, number],
+    };
+  }, [mr]);
+
   const traces = useMemo(() => {
     const out: Record<string, any>[] = [];
 
@@ -247,8 +281,8 @@ export function MassRadiusExplorer({ mr }: MassRadiusExplorerProps) {
           data={traces}
           height={480}
           layout={{
-            xaxis: { title: "Radius R [km]", range: [8.5, 16.5] },
-            yaxis: { title: "Mass M [M☉]", range: [0.7, 2.45] },
+            xaxis: { title: "Radius R [km]", range: axisRanges.xaxis },
+            yaxis: { title: "Mass M [M☉]", range: axisRanges.yaxis },
             legend: { x: 0.01, y: 0.02, xanchor: "left", yanchor: "bottom" },
           }}
         />

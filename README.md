@@ -113,9 +113,60 @@ bash scripts/reproduce_all.sh --jobs 3
    python scripts/summarize_results.py --verify-readme
    ```
 
-6. **Launch or deploy the interactive Streamlit dashboard:**
+6. **Launch the web application (BaryonX frontend + FastAPI backend):**
 
-   Local launch (either entrypoint):
+   The repository ships a Next.js 14 frontend (`frontend/`) and a FastAPI adapter
+   (`backend/`) around the same `src/ns_pinn` engine, `results/` checkpoints, and `configs/`
+   used by the Streamlit dashboard. All paths are relative to this directory, so start the
+   backend from the repository root.
+
+   **Live API mode (local PyTorch `float64` + SciPy `RK45` inference):**
+
+   Backend (port 8000):
+
+   ```bash
+   pip install --extra-index-url https://download.pytorch.org/whl/cpu -r backend/requirements.txt
+   uvicorn backend.main:app --host 127.0.0.1 --port 8000
+   ```
+
+   Frontend (port 3000, in a second terminal):
+
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+   Open `http://localhost:3000` and go to **Laboratory**.
+
+   For live local inference, copy `frontend/.env.example` to `frontend/.env.local`, set
+   `NEXT_PUBLIC_DATA_MODE=api`, and keep `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`. The
+   browser then calls FastAPI directly, avoiding a rewrite-proxy timeout on the first load
+   of a 5-member ensemble (~30 s while PyTorch loads checkpoints). If `NEXT_PUBLIC_API_URL`
+   is unset with `NEXT_PUBLIC_DATA_MODE=api`, the app uses the same-origin `/api/*` rewrite
+   proxy instead. You can also start both containers together via `docker compose up --build`
+   (`docker-compose.yml`).
+
+   **Static portfolio mode (default Vercel / serverless-free deploy):**
+   When `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_DATA_MODE` are unset (or `NEXT_PUBLIC_DATA_MODE=static`),
+   the frontend reads pre-exported JSON bundles under `frontend/public/data/` (regenerable via
+   `python scripts/export_frontend_data.py`), so `frontend/` deploys standalone on Vercel without
+   hosting PyTorch.
+
+   Notes:
+
+   - The frontend needs no internet access at run time (fonts are local system stacks).
+   - `best.pt` and `final.pt` can share the same EoS curve: training stage 3 freezes `EoSNet`
+     and polishes only the structure network, so `P(ε)` and `c_s²(ε)` agree while the PINN
+     `m(r)`, `M`, `R` values differ.
+   - The mock NICER preset always shows a mock-data banner. Those posteriors are synthetic.
+
+   See [DEPLOYMENT.md](DEPLOYMENT.md) for the endpoint list, static Vercel setup, and hosting notes.
+
+7. **Legacy Streamlit dashboard (deprecated, optional):**
+
+   The Next.js frontend above is the primary interface. The Streamlit dashboard still runs
+   unchanged and stays in the repository as a fallback.
 
    ```bash
    streamlit run streamlit_app.py
@@ -128,7 +179,7 @@ bash scripts/reproduce_all.sh --jobs 3
    2. Select repository **`AdityaBil/BaryonX`**, branch **`main`**, and main file path **`streamlit_app.py`**.
    3. Root [requirements.txt](requirements.txt) automatically installs CPU-only PyTorch wheels (`--extra-index-url https://download.pytorch.org/whl/cpu`) alongside Streamlit, SciPy, NumPy, Matplotlib, and PyYAML, while [`.streamlit/config.toml`](.streamlit/config.toml) enables headless mode. All pre-trained ensembles (`results/`) are bundled in the repository and selectable from the sidebar **Pre-trained runs** presets.
 
-7. **Using real NICER posterior samples:**
+8. **Using real NICER posterior samples:**
    Set `nicer.samples` in `configs/nicer_inference.yaml` (or pass `--set nicer.samples=...`) to either:
    - a single `.npz` archive containing one `(N, 2)` array of `[M / M_sun, R / km]` per pulsar key (`J0030+0451`, `J0740+6620`, `J0437-4715`), or
    - a mapping `{pulsar: path/to/samples.txt|.csv}` of two-column text/CSV files (`[M, R_km]`).
@@ -141,12 +192,27 @@ bash scripts/reproduce_all.sh --jobs 3
 neutron-star-eos-pinn/
 ├── pyproject.toml                       # Package metadata, dependencies, pytest config
 ├── requirements.txt                     # CPU-only PyTorch + Streamlit cloud dependencies
-├── streamlit_app.py                     # Root Streamlit Community Cloud entrypoint
+├── streamlit_app.py                     # Root Streamlit Community Cloud entrypoint (legacy UI)
 ├── README.md                            # This document
+├── DEPLOYMENT.md                        # Web frontend/backend reference (static + API hosting)
+├── docker-compose.yml                   # Two-tier FastAPI + Next.js container setup
 ├── .streamlit/
 │   └── config.toml                      # Headless server & telemetry settings
 ├── app/
-│   └── dashboard.py                     # 3-tab Streamlit dashboard (EoS, Star, M-R)
+│   └── dashboard.py                     # 3-tab Streamlit dashboard (EoS, Star, M-R), optional
+├── backend/                             # FastAPI adapter over src/ns_pinn + results/
+│   ├── main.py                          # /api/health, /experiments, /eos, /star/profile, /mass-radius, /metrics
+│   ├── service.py                       # Checkpoint loading, ensemble bands, RK45 validation
+│   ├── schemas.py                       # Pydantic v2 response models
+│   ├── requirements.txt                 # Backend runtime dependencies
+│   └── Dockerfile                       # Reference backend container
+├── frontend/                            # Next.js 14 + TypeScript + Tailwind UI
+│   ├── public/data/                     # Pre-exported static best.pt JSON bundles (Vercel/offline)
+│   ├── src/app/                         # /, /lab, /methodology routes
+│   ├── src/components/lab/              # EoS, star profile, mass-radius, model explorers
+│   ├── src/lib/                         # Typed API + static JSON client
+│   ├── next.config.mjs                  # Conditional /api/* proxy when NEXT_PUBLIC_DATA_MODE=api
+│   └── vercel.json                      # Vercel frontend deployment configuration
 ├── configs/
 │   ├── synthetic_polytrope.yaml         # Stage 1 causal polytrope (Gamma=2.75, 25 stars)
 │   ├── synthetic_piecewise.yaml         # Read et al. SLy piecewise polytrope (30 stars)
@@ -159,6 +225,7 @@ neutron-star-eos-pinn/
 │   ├── train.py                         # Single-seed training with --set overrides
 │   ├── train_ensemble.py                # Spawn-based K-member parallel training
 │   ├── evaluate.py                      # RK45 forward validation, UQ bands, 5 figures
+│   ├── export_frontend_data.py          # Export best.pt runs to frontend/public/data/
 │   ├── summarize_results.py             # Summary tables + NICER RK45 + README check
 │   └── reproduce_all.sh                 # Full & --eval-only reproduction script
 ├── src/ns_pinn/
@@ -184,7 +251,8 @@ neutron-star-eos-pinn/
 │   └── evaluation/
 │       ├── metrics.py                   # Forward RK45 validation, consistency_gap, speedups
 │       └── plotting.py                  # Diagnostic figures fig1_eos .. fig5_training (PNG/PDF)
-├── tests/                               # 12 test files, 81 unit/smoke/dashboard tests
+├── tests/                               # 13 test files, 88 unit/smoke/dashboard/API tests
+│   ├── test_api.py                      # 7 FastAPI endpoint & causality/boundary checks
 │   ├── test_dashboard.py                # 4 Streamlit AppTest checks (incl. streamlit_app.py)
 │   ├── test_ensemble_spawn.py           # 2 float64 spawn-pool checks
 │   ├── test_eos_constraints.py          # 11 causal vs direct & quadrature checks
